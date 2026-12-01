@@ -15,6 +15,11 @@ declare module "@garmin/fitsdk" {
 
   export class Encoder {
     onMesg(mesgNum: number, data: any): void;
+    addDeveloperField(
+      key: number,
+      developerDataId: object,
+      fieldDescription: object
+    ): void;
     writeMesg(data: any): void;
     close(): Uint8Array;
   }

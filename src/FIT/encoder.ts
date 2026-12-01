@@ -363,6 +363,7 @@ export class FITEncoder {
    * Build single Record
    */
   private buildRecord(record: RecordMesgType): void {
+    // Base-field component expansion must not overwrite enhanced measurements.
     this.writeMesg("record", {
       timestamp: record.timestamp,
       position_lat:
@@ -373,13 +374,13 @@ export class FITEncoder {
         record?.positionLong != null && Number.isFinite(record.positionLong)
           ? record.positionLong
           : undefined,
-      altitude: record?.altitude,
-      enhancedAltitude: record?.enhancedAltitude,
+      altitude: record?.enhancedAltitude != null ? undefined : record?.altitude,
+      enhanced_altitude: record?.enhancedAltitude,
       distance: record?.distance,
       heart_rate: record?.heartRate,
       cadence: record?.cadence,
-      speed: record?.speed,
-      enhancedSpeed: record?.enhancedSpeed,
+      speed: record?.enhancedSpeed != null ? undefined : record?.speed,
+      enhanced_speed: record?.enhancedSpeed,
       power: record?.power,
       // TODO: add more fields as needed
     });

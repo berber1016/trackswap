@@ -211,6 +211,18 @@ export const types = {
     setValue: DataView.prototype.setUint16,
     mapValue: (value: number) => Math.round((value + 500) * 5),
   },
+  enhanced_speed: {
+    size: 4,
+    baseType: 0x86,
+    setValue: DataView.prototype.setUint32,
+    mapValue: (value: number) => Math.round(value * 1000),
+  },
+  enhanced_altitude: {
+    size: 4,
+    baseType: 0x86,
+    setValue: DataView.prototype.setUint32,
+    mapValue: (value: number) => Math.round((value + 500) * 5),
+  },
   seconds: {
     size: 4,
     baseType: 0x86,

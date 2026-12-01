@@ -1,6 +1,7 @@
 /// <reference path="../src/types/@garmin__fitsdk.d.ts" />
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { Decoder, Profile, Stream } from "@garmin/fitsdk";
 import TrackSwap, {
@@ -251,3 +252,144 @@ test("the separate FIT course encoder also preserves physical distance and speed
     await swap.dispose();
   }
 });
+
+test("encodeCourse rebuilds an existing FIT Course with its ordered route and cue messages", async () => {
+  const input = readFileSync("test/fixtures/existing-course.fit");
+  const read = (buffer: Buffer) => {
+    const decoder = new Decoder(Stream.fromBuffer(buffer));
+    assert.equal(decoder.checkIntegrity(), true);
+    const ordered: Array<[number, unknown]> = [];
+    const { messages, errors } = decoder.read({
+      mesgListener: (id, fields) => ordered.push([id, fields]),
+    });
+    assert.deepEqual(errors, []);
+    assert.equal(messages.fileIdMesgs[0].type, "course");
+    assert.equal(messages.recordMesgs.length, 4);
+    assert.equal(messages.coursePointMesgs.length, 2);
+    return ordered;
+  };
+  const swap = new TrackSwap();
+  try {
+    const expected = read(input);
+    const output = await swap.encodeCourse(input);
+    assert.notDeepEqual(output, input);
+    assert.deepEqual(read(output), expected);
+    const corrupt = Buffer.from(input);
+    corrupt[corrupt.length - 1] ^= 1;
+    await assert.rejects(swap.encodeCourse(corrupt), { code: "DECODE_FAILED" });
+  } finally {
+    await swap.dispose();
+  }
+});
+
+test("encodeCourse preserves canonical route points at both signs of the antimeridian", async () => {
+  const swap = new TrackSwap();
+  try {
+    const messages = official(await swap.encodeCourse({
+      points: [180, -180].map((positionLong, index) => ({
+        index, lapIndex: 0, positionLat: 40, positionLong,
+      })),
+    }));
+    assert.deepEqual(
+      messages.recordMesgs.map((record: { positionLong: number }) => record.positionLong),
+      [-0x80000000, -0x80000000]
+    );
+  } finally {
+    await swap.dispose();
+  }
+});
+
+// Regression: Garmin decoding expands base altitude/speed into enhanced fields.
+test("re-encodes decoded FIT records containing expanded altitude and speed", async () => {
+  const source = activity([0, 100], [3.5, 4.567]);
+  source.activities![0].laps[0].records.forEach((record, index) => {
+    record.altitude = 123.4 + index;
+    record.positionLat = 31.2 + index * 0.0001;
+    record.positionLong = 121.4;
+  });
+  const swap = new TrackSwap();
+  try {
+    const original = await swap.encodeActivity(source, { format: "fit" });
+    const decoded = await swap.decodeActivity(original, { format: "fit" });
+    const before = decoded.activities![0].laps[0].records;
+    assert.equal(before[0].enhancedSpeed, 3.5);
+    closeTo(before[0].enhancedAltitude, 123.4, 0.1, "expanded altitude");
+    const output = await swap.encodeActivity(decoded, { format: "fit" });
+    assert.equal(new Decoder(Stream.fromBuffer(output)).checkIntegrity(), true);
+    const messages = official(output);
+    assert.equal(messages.recordMesgs.length, before.length);
+    for (const [index, record] of messages.recordMesgs.entries()) {
+      closeTo(
+        record.enhancedAltitude,
+        before[index].enhancedAltitude!,
+        0.1,
+        "altitude"
+      );
+      closeTo(
+        record.enhancedSpeed,
+        before[index].enhancedSpeed!,
+        0.00051,
+        "speed"
+      );
+      assert.equal(
+        record.timestamp.valueOf(),
+        before[index].timestamp!.valueOf()
+      );
+      assert.equal(record.heartRate, before[index].heartRate);
+      assert.equal(record.power, before[index].power);
+      closeTo(
+        (record.positionLat * 180) / 2 ** 31,
+        before[index].positionLat!,
+        0.000001,
+        "latitude"
+      );
+      closeTo(
+        (record.positionLong * 180) / 2 ** 31,
+        before[index].positionLong!,
+        0.000001,
+        "longitude"
+      );
+    }
+  } finally {
+    await swap.dispose();
+  }
+});
+
+for (const fields of [
+  { enhancedAltitude: 0, enhancedSpeed: 0 },
+  { enhancedAltitude: -400.2, enhancedSpeed: 0.001 },
+  { enhancedAltitude: 15_000.2, enhancedSpeed: 80.123 },
+  { enhancedAltitude: 0xfffffffe / 5 - 500, enhancedSpeed: 0xfffffffe / 1000 },
+  { enhancedAltitude: 123.4 },
+  { enhancedSpeed: 3.5 },
+  { altitude: 100, speed: 3, enhancedAltitude: 123.4, enhancedSpeed: 3.5 }
+]) {
+  test(`preserves enhanced FIT record measurements ${JSON.stringify(fields)}`, async () => {
+    const file = activity([100]);
+    Object.assign(file.activities![0].laps[0].records[0], fields);
+    const snapshot = structuredClone(file);
+    const swap = new TrackSwap();
+    try {
+      const buffer = await swap.encodeActivity(file, { format: "fit" });
+      assert.equal(
+        new Decoder(Stream.fromBuffer(buffer)).checkIntegrity(),
+        true
+      );
+      const native = official(buffer).recordMesgs[0];
+      const decoded = await swap.decodeActivity(buffer, { format: "fit" });
+      const canonical = decoded.activities![0].laps[0].records[0];
+      for (const [name, tolerance] of [
+        ["enhancedAltitude", 0.1001],
+        ["enhancedSpeed", 0.00051]
+      ] as const) {
+        const expected = fields[name];
+        if (expected === undefined) continue;
+        closeTo(native[name], expected, tolerance, `Garmin ${name}`);
+        closeTo(canonical[name], expected, tolerance, `canonical ${name}`);
+      }
+      assert.deepEqual(file, snapshot, "Encoding must not mutate the activity");
+    } finally {
+      await swap.dispose();
+    }
+  });
+}

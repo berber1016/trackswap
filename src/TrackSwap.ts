@@ -31,6 +31,17 @@ function isTrackInput(input: TrackInput | FileType): input is TrackInput {
   );
 }
 
+function requireActivity(document: TrackDocument): FileType {
+  if (!document.facets.activity) {
+    throw new TrackSwapError(
+      "ACTIVITY_NOT_FOUND",
+      `The ${document.format.toUpperCase()} document has no activity facet`,
+      { format: document.format }
+    );
+  }
+  return document.facets.activity;
+}
+
 /**
  * Stateless facade for decoding, encoding and transcoding track documents.
  * Format-specific behavior lives in adapters; this class only orchestrates them.
@@ -98,15 +109,7 @@ export class TrackSwap {
     input: TrackInput,
     options: DecodeOptions = {}
   ): Promise<FileType> {
-    const document = await this.decode(input, options);
-    if (!document.facets.activity) {
-      throw new TrackSwapError(
-        "ACTIVITY_NOT_FOUND",
-        `The ${document.format.toUpperCase()} document has no activity facet`,
-        { format: document.format }
-      );
-    }
-    return document.facets.activity;
+    return requireActivity(await this.decode(input, options));
   }
 
   async encodeActivity(
@@ -143,9 +146,10 @@ export class TrackSwap {
     options: CourseEncodeOptions = {}
   ): Promise<Buffer> {
     this.assertActive();
-    const activity = isTrackInput(source)
-      ? await this.decodeActivity(source, { format: options.sourceFormat })
-      : source;
+    const input = isTrackInput(source) ? toBuffer(source) : undefined;
+    const document = input
+      ? await this.decode(input, { format: options.sourceFormat })
+      : undefined;
     const adapter = this.registry.get("fit");
     if (!isFITCourseAdapter(adapter)) {
       throw new TrackSwapError(
@@ -155,7 +159,17 @@ export class TrackSwap {
       );
     }
     try {
-      return await adapter.encodeCourse(activity);
+      if (
+        input &&
+        document?.format === "fit" &&
+        document.metadata.fileType === "course" &&
+        adapter.reencodeCourse
+      ) {
+        return await adapter.reencodeCourse(input);
+      }
+      return await adapter.encodeCourse(
+        document ? requireActivity(document) : (source as FileType)
+      );
     } catch (error) {
       throw asTrackSwapError(
         error,

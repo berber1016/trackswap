@@ -151,7 +151,7 @@ const trackSwap = new TrackSwap({ adapters: [adapter] });
 | `decodeActivity(input, options?)` | 读取并要求存在活动 facet |
 | `encodeActivity(activity, options)` | 将统一活动编码为目标格式 |
 | `transcode(input, options)` | 通过统一活动模型转换格式 |
-| `encodeCourse(inputOrActivity, options?)` | 生成 FIT Course |
+| `encodeCourse(inputOrActivity, options?)` | 生成 FIT Course，或重新编码已有 Course 并保留路线和路标 |
 | `dispose()` | 释放当前实例已创建的解码器 |
 
 ## 设计原则

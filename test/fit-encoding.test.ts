@@ -1,6 +1,7 @@
 /// <reference path="../src/types/@garmin__fitsdk.d.ts" />
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { Decoder, Profile, Stream } from "@garmin/fitsdk";
 import TrackSwap, {
@@ -247,6 +248,52 @@ test("the separate FIT course encoder also preserves physical distance and speed
           "course speed"
         );
     });
+  } finally {
+    await swap.dispose();
+  }
+});
+
+test("encodeCourse rebuilds an existing FIT Course with its ordered route and cue messages", async () => {
+  const input = readFileSync("test/fixtures/existing-course.fit");
+  const read = (buffer: Buffer) => {
+    const decoder = new Decoder(Stream.fromBuffer(buffer));
+    assert.equal(decoder.checkIntegrity(), true);
+    const ordered: Array<[number, unknown]> = [];
+    const { messages, errors } = decoder.read({
+      mesgListener: (id, fields) => ordered.push([id, fields]),
+    });
+    assert.deepEqual(errors, []);
+    assert.equal(messages.fileIdMesgs[0].type, "course");
+    assert.equal(messages.recordMesgs.length, 4);
+    assert.equal(messages.coursePointMesgs.length, 2);
+    return ordered;
+  };
+  const swap = new TrackSwap();
+  try {
+    const expected = read(input);
+    const output = await swap.encodeCourse(input);
+    assert.notDeepEqual(output, input);
+    assert.deepEqual(read(output), expected);
+    const corrupt = Buffer.from(input);
+    corrupt[corrupt.length - 1] ^= 1;
+    await assert.rejects(swap.encodeCourse(corrupt), { code: "DECODE_FAILED" });
+  } finally {
+    await swap.dispose();
+  }
+});
+
+test("encodeCourse preserves canonical route points at both signs of the antimeridian", async () => {
+  const swap = new TrackSwap();
+  try {
+    const messages = official(await swap.encodeCourse({
+      points: [180, -180].map((positionLong, index) => ({
+        index, lapIndex: 0, positionLat: 40, positionLong,
+      })),
+    }));
+    assert.deepEqual(
+      messages.recordMesgs.map((record: { positionLong: number }) => record.positionLong),
+      [-0x80000000, -0x80000000]
+    );
   } finally {
     await swap.dispose();
   }

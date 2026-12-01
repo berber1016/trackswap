@@ -17,7 +17,7 @@
 - **活动（activity）**：含 `session` 的 FIT 会进入 `document.facets.activity`。
 - **全天健康（health）**：Monitoring、睡眠、压力、呼吸、Pulse Ox、Body Battery、HRV 等进入 `document.facets.health`。
 - **混合文件**：FIT 只解码一次，activity 与 health facet 可同时存在。
-- **课程（course）**：解析侧可通过 `courseMesgs` 进入 `FileType.routes`；标准 course 文件使用 `TrackSwap.encodeCourse`。
+- **路线（course）**：使用 `TrackSwap.encodeCourse` 生成或重新编码 FIT Course。已有 Course 的路线点、路标及消息顺序经过回读校验。
 - **Workout / 设备设置**：可参与文件种类识别，但尚未提供独立规范化 facet。
 
 ## TCX 子集

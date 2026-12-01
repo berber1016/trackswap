@@ -31,6 +31,7 @@ export interface TrackFormatAdapter<TNative = unknown> {
 export interface FITCourseAdapter extends TrackFormatAdapter {
   readonly format: "fit";
   encodeCourse(activity: FileType): Promise<Buffer>;
+  reencodeCourse?(input: Buffer): Promise<Buffer>;
 }
 
 export function isFITCourseAdapter(

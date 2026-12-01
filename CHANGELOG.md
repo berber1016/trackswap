@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.8
+
+- Re-encode existing FIT Course files with `encodeCourse()`, preserving route records, course points and their original message order.
+- Build FIT navigation courses from untimed and partially timed routes and preserve complete source time intervals.
+
 ## 0.2.7 — 2026-11-14
 
 - Fix FIT activity distance encoding: values in metres are now stored at the FIT scale of 100, instead of 1000. This also corrects lap and session total distances.

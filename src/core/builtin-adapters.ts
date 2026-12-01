@@ -1,5 +1,6 @@
 import { TRACKSWAP_HEALTH_PARSER_VERSION } from "../FIT/health.js";
 import { buildCoursePlanFromActivity } from "../FIT/course-plan.js";
+import { reencodeFitCourse } from "../FIT/course-reencode.js";
 import { FITDecoder } from "../FIT/decoder.js";
 import { FITEncoder } from "../FIT/encoder.js";
 import { encodeCourse } from "../FIT/encoderCourse.js";
@@ -180,6 +181,10 @@ export class FITAdapter
 
   async encodeCourse(activity: FileType): Promise<Buffer> {
     return Buffer.from(encodeCourse(buildCoursePlanFromActivity(activity)));
+  }
+
+  async reencodeCourse(input: Buffer): Promise<Buffer> {
+    return reencodeFitCourse(input);
   }
 
   async dispose(): Promise<void> {

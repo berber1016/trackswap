@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.9 — 2026-12-01
+
+- Fix FIT activity export failing on decoded records containing `enhancedAltitude` or `enhancedSpeed` by defining their standard FIT fields and using the correct field names.
+- Encode enhanced altitude and speed with their full uint32 ranges and official scale/offset; prefer enhanced values so base-field component expansion cannot overwrite them.
+- Add eight Garmin-verified regressions for FIT re-encoding, zero and fractional values, negative altitude, maximum valid values, enhanced-only fields, and conflicting base values.
+
 ## 0.2.8
 
 - Re-encode existing FIT Course files with `encodeCourse()`, preserving route records, course points and their original message order.

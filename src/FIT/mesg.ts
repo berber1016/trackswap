@@ -95,6 +95,8 @@ const mesgDefns: MesgDefns = {
       { name: "cadence", number: 4, type: "uint8" },
       { name: "speed", number: 6, type: "speed" },
       { name: "power", number: 7, type: "uint16" },
+      { name: "enhanced_speed", number: 73, type: "enhanced_speed" },
+      { name: "enhanced_altitude", number: 78, type: "enhanced_altitude" },
     ],
   },
   event: {

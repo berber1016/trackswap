@@ -28,16 +28,24 @@ export type {
 } from "./core/format-adapter.js";
 
 export type {
+  ActivityDeviceSensor,
+  ActivityDeviceSummary,
   ActivityLapType,
   ActivityLinkType,
   ActivityLengthType,
   ActivityRecordType,
+  ActivityRecoveryHeartRate,
   ActivityStrengthExerciseType,
   ActivityStrengthSetType,
+  ActivityTemperatureSummary,
+  ActivityTrainingEffect,
   ActivityType,
   FileType,
+  HeartRateSourceKind,
   UserProfileType,
+  WorkoutFeelLevel,
 } from "./types.js";
+export type { DeviceInfoMesgType, EventMesgType } from "./FIT/types.js";
 export {
   FIT_SEMICIRCLE_INVALID_SINT32,
   normalizeFitSemicircleToDegrees,

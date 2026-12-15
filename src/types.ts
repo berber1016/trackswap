@@ -92,6 +92,62 @@ export interface UserProfileType {
   weightSetting?: string;
 }
 
+export type WorkoutFeelLevel =
+  | "very_weak"
+  | "weak"
+  | "normal"
+  | "strong"
+  | "very_strong";
+
+export type HeartRateSourceKind = "chest_strap" | "optical" | "unknown";
+
+export interface ActivityDeviceSensor {
+  deviceType: string;
+  manufacturer?: string;
+  product?: string | number;
+  productName?: string;
+  antTransmissionType?: number;
+}
+
+export interface ActivityDeviceSummary {
+  /** Primary recording device manufacturer (e.g. garmin). */
+  manufacturer?: string;
+  /** Primary recording device product identifier or name. */
+  product?: string | number;
+  /** Human-readable product name when present in device info. */
+  productName?: string;
+  /** Firmware/software version string. */
+  softwareVersion?: string;
+  /** Primary recording device serial number string. */
+  serialNumber?: string;
+  /** Identified external sensors attached during the activity. */
+  sensors: ActivityDeviceSensor[];
+  /** Inferred heart rate source kind (external chest strap vs optical vs unknown). */
+  heartRateSource: HeartRateSourceKind;
+  hasPowerMeter: boolean;
+  hasFootPod: boolean;
+}
+
+export interface ActivityRecoveryHeartRate {
+  /** Post-exercise recovery heart rate in bpm from FIT recovery_hr event. */
+  bpm: number;
+  /** Event collection timestamp (UTC Date). */
+  timestamp?: Date;
+  /** Heart rate drop from session end heart rate to recovery heart rate (bpm). */
+  dropBpm?: number;
+}
+
+export interface ActivityTemperatureSummary {
+  avg?: number;
+  max?: number;
+  min?: number;
+}
+
+export interface ActivityTrainingEffect {
+  aerobic?: number;
+  anaerobic?: number;
+}
+
 /**
  * Activity Type 直接继承自 FIT 的 session message，
  *
@@ -112,6 +168,18 @@ export interface ActivityType extends Partial<SessionMesgType> {
   laps?: ActivityLapType[];
   /** Ordered strength-training active/rest phases for this activity. */
   strengthSets?: ActivityStrengthSetType[];
+  /** Normalized 1-10 integer RPE derived from FIT workoutRpe. */
+  normalizedRpe?: number;
+  /** Normalized subjective workout feel derived from FIT workoutFeel. */
+  normalizedFeel?: WorkoutFeelLevel;
+  /** Primary recording device and attached external sensors summary. */
+  deviceSummary?: ActivityDeviceSummary;
+  /** Post-exercise recovery heart rate extracted from FIT event messages. */
+  recoveryHeartRate?: ActivityRecoveryHeartRate;
+  /** Validated ambient temperature summary in degrees Celsius. */
+  temperatureSummary?: ActivityTemperatureSummary;
+  /** Validated aerobic/anaerobic training effect summary (0.0-5.0). */
+  trainingEffect?: ActivityTrainingEffect;
   /** GPX trk/name or an equivalent source activity title. */
   activityName?: string;
   /** GPX trk/cmt. */

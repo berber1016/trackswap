@@ -14,7 +14,7 @@
 
 ## FIT 子类型
 
-- **活动（activity）**：含 `session` 的 FIT 会进入 `document.facets.activity`。
+- **活动（activity）**：含 `session` 的 FIT 会进入 `document.facets.activity`，支持归一化输出 `normalizedRpe`、`normalizedFeel`、`deviceSummary`、`recoveryHeartRate`、`temperatureSummary` 与 `trainingEffect`（同时保留原始 FIT 字段）。
 - **全天健康（health）**：Monitoring、睡眠、压力、呼吸、Pulse Ox、Body Battery、HRV 等进入 `document.facets.health`。
 - **混合文件**：FIT 只解码一次，activity 与 health facet 可同时存在。
 - **路线（course）**：使用 `TrackSwap.encodeCourse` 生成或重新编码 FIT Course。已有 Course 的路线点、路标及消息顺序经过回读校验。
@@ -44,4 +44,5 @@
 - 仅路线 → 活动 FIT：`npm run test:routes-fit`
 - façade、适配器、检测和转换：`npm run test:architecture`
 - FIT 健康与活动 facet：`npm run test:health`
+- FIT 活动扩展指标与多 session 归属：`npm run test:fit-metrics`
 - 更多场景依赖样例文件回归，见 `scripts/` 下验证脚本。

@@ -71,23 +71,40 @@ export interface FileCreatorMesgType {
 }
 
 export interface EventMesgType {
-  timestamp?: Date;
+  timestamp?: Date | string;
   data?: number;
-  event?: string;
-  eventType?: string;
+  data16?: number;
+  event?: string | number;
+  eventType?: string | number;
   eventGroup?: number;
   timerTrigger?: string;
 }
 
 export interface DeviceInfoMesgType {
-  timestamp?: string;
-  serialNumber?: number;
-  manufacturer?: string;
-  product?: number;
-  softwareVersion?: number;
-  deviceIndex?: string;
-  deviceType?: number;
+  timestamp?: Date | string;
+  serialNumber?: number | string;
+  manufacturer?: string | number;
+  product?: number | string;
   garminProduct?: string;
+  faveroProduct?: string;
+  productName?: string;
+  softwareVersion?: number | string;
+  hardwareVersion?: number;
+  deviceIndex?: number | string;
+  deviceType?: number | string;
+  antplusDeviceType?: string | number;
+  bleDeviceType?: string | number;
+  antDeviceType?: number | string;
+  localDeviceType?: string | number;
+  sourceType?: string | number;
+  antTransmissionType?: number;
+  antDeviceNumber?: number;
+  antNetwork?: string | number;
+  sensorPosition?: string | number;
+  descriptor?: string;
+  batteryStatus?: string | number;
+  batteryVoltage?: number;
+  batteryLevel?: number;
 }
 
 export interface DeviceSettingsMesgType {
@@ -639,6 +656,12 @@ export interface SessionMesgType {
 
   // 关联的力量训练 active/rest 阶段
   setMesgs?: SetMesgType[];
+
+  // 关联的设备信息消息（按 session 时间窗口归属）
+  deviceInfoMesgs?: DeviceInfoMesgType[];
+
+  // 关联的事件消息（按 session 时间窗口归属）
+  eventMesgs?: EventMesgType[];
 }
 
 /**

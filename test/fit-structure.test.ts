@@ -348,3 +348,111 @@ test("partitions records once when adjacent sessions share a rounded start time"
     raw.recordMesgs,
   );
 });
+
+test("attaches deviceInfoMesgs and eventMesgs to single and multi-session FIT files", () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 8, minute, 0));
+
+  // Single session attaches all deviceInfoMesgs and eventMesgs regardless of timestamps
+  const singleRaw: FITDecoderMesgs = {
+    sessionMesgs: [
+      {
+        startTime: at(0),
+        timestamp: at(30),
+        totalElapsedTime: 1800,
+        sport: "running",
+      },
+    ],
+    recordMesgs: [
+      { timestamp: at(0), heartRate: 130 },
+      { timestamp: at(30), heartRate: 150 },
+    ],
+    deviceInfoMesgs: [
+      { timestamp: at(-1), deviceIndex: "creator", manufacturer: "garmin" },
+      { deviceIndex: 2, antplusDeviceType: "heartRate" },
+    ],
+    eventMesgs: [
+      { timestamp: at(0), event: "timer", eventType: "start" },
+      { timestamp: at(32), event: "recoveryHr", eventType: "marker", data: 115 },
+    ],
+  };
+  const singleResult = new SessionStructurePlugin().structureData(
+    singleRaw,
+    context(singleRaw),
+  );
+  assert.deepEqual(
+    singleResult.sessionMesgs?.[0]?.deviceInfoMesgs,
+    singleRaw.deviceInfoMesgs,
+  );
+  assert.deepEqual(
+    singleResult.sessionMesgs?.[0]?.eventMesgs,
+    singleRaw.eventMesgs,
+  );
+
+  // Multi-session (triathlon) partitions deviceInfoMesgs and eventMesgs by session time window
+  const multiRaw: FITDecoderMesgs = {
+    sessionMesgs: [
+      {
+        startTime: at(0),
+        timestamp: at(20),
+        totalElapsedTime: 1200,
+        sport: "swimming",
+      },
+      {
+        startTime: at(25),
+        timestamp: at(85),
+        totalElapsedTime: 3600,
+        sport: "cycling",
+      },
+      {
+        startTime: at(90),
+        timestamp: at(130),
+        totalElapsedTime: 2400,
+        sport: "running",
+      },
+    ],
+    recordMesgs: [
+      { timestamp: at(1), heartRate: 135 },
+      { timestamp: at(30), heartRate: 150 },
+      { timestamp: at(100), heartRate: 165 },
+    ],
+    deviceInfoMesgs: [
+      { timestamp: at(0), deviceIndex: "creator", manufacturer: "garmin" },
+      { deviceIndex: 1, localDeviceType: "whr", sourceType: "local" },
+      {
+        timestamp: at(30),
+        deviceIndex: 2,
+        antplusDeviceType: "bikePower",
+        sourceType: "antplus",
+      },
+      {
+        timestamp: at(95),
+        deviceIndex: 3,
+        antplusDeviceType: "strideSpeedDistance",
+        sourceType: "antplus",
+      },
+    ],
+    eventMesgs: [
+      { timestamp: at(22), event: "recoveryHr", data: 110 },
+      { timestamp: at(87), event: "recoveryHr", data: 118 },
+      { timestamp: at(132), event: "recoveryHr", data: 122 },
+    ],
+  };
+  const multiResult = new SessionStructurePlugin().structureData(
+    multiRaw,
+    context(multiRaw),
+  );
+  const sessions = multiResult.sessionMesgs ?? [];
+  assert.equal(sessions.length, 3);
+  assert.equal(sessions[0].deviceInfoMesgs?.length, 2);
+  assert.equal(sessions[1].deviceInfoMesgs?.length, 1);
+  assert.equal(sessions[1].deviceInfoMesgs?.[0]?.antplusDeviceType, "bikePower");
+  assert.equal(sessions[2].deviceInfoMesgs?.length, 1);
+  assert.equal(
+    sessions[2].deviceInfoMesgs?.[0]?.antplusDeviceType,
+    "strideSpeedDistance",
+  );
+  assert.deepEqual(
+    sessions.map((s) => s.eventMesgs?.map((e) => e.data)),
+    [[110], [118], [122]],
+  );
+});

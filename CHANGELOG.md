@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — 2026-12-15
+
+- Attach FIT `deviceInfoMesgs` and `eventMesgs` per session in `SessionStructurePlugin` (full attachment for single-session activities and timestamp-window partitioning for multi-session activities such as triathlon).
+- Add backwards-compatible normalized FIT activity fields on `ActivityType`: `normalizedRpe` (1–10 integer), `normalizedFeel` (`very_weak` | `weak` | `normal` | `strong` | `very_strong`), `deviceSummary` (primary device, deduplicated external sensors, `heartRateSource`, `hasPowerMeter`, `hasFootPod`), `recoveryHeartRate` (validated `recovery_hr`/`recoveryHr` event with optional `dropBpm`), `temperatureSummary` (filtering FIT `127`/`-128` sentinels), and `trainingEffect` (`aerobic` / `anaerobic` within `0..5`).
+- Export `WorkoutFeelLevel`, `HeartRateSourceKind`, `ActivityDeviceSensor`, `ActivityDeviceSummary`, `ActivityRecoveryHeartRate`, `ActivityTemperatureSummary`, `ActivityTrainingEffect`, `EventMesgType`, and `DeviceInfoMesgType` from the package root.
+- Add comprehensive unit and end-to-end FIT tests covering all normalized metrics, sentinel filtering, multi-session ownership, and backwards compatibility.
+
 ## 0.2.9 — 2026-12-01
 
 - Fix FIT activity export failing on decoded records containing `enhancedAltitude` or `enhancedSpeed` by defining their standard FIT fields and using the correct field names.

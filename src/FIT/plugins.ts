@@ -20,8 +20,15 @@ export class SessionStructurePlugin extends BaseFITStructurePlugin {
     messages: FITDecoderMesgs,
     context: FITContext
   ): Partial<FITFileType> {
-    const { sessionMesgs, lapMesgs, recordMesgs, lengthMesgs, setMesgs } =
-      messages;
+    const {
+      sessionMesgs,
+      lapMesgs,
+      recordMesgs,
+      lengthMesgs,
+      setMesgs,
+      deviceInfoMesgs,
+      eventMesgs,
+    } = messages;
 
     if (!sessionMesgs?.length) {
       fitDebugWarn(
@@ -106,6 +113,30 @@ export class SessionStructurePlugin extends BaseFITStructurePlugin {
           ? setTime < nextSessionStartTime
           : setTime <= sessionEndTime + 2000;
       });
+      const belongsToSessionWindow = (timestamp: Date | string | undefined) => {
+        const itemTime =
+          timestamp == null ? Number.NaN : dayjs(timestamp).valueOf();
+        if (!Number.isFinite(itemTime)) return sessionIndex === 0;
+        if (sessionIndex === 0) {
+          return !hasNextSessionBoundary || itemTime < nextSessionStartTime;
+        }
+        return (
+          itemTime >= sessionStartTime &&
+          (!hasNextSessionBoundary || itemTime < nextSessionStartTime)
+        );
+      };
+      const sessionDeviceInfos =
+        sessionMesgs.length === 1
+          ? [...(deviceInfoMesgs ?? [])]
+          : (deviceInfoMesgs ?? []).filter((deviceInfo) =>
+              belongsToSessionWindow(deviceInfo?.timestamp)
+            );
+      const sessionEvents =
+        sessionMesgs.length === 1
+          ? [...(eventMesgs ?? [])]
+          : (eventMesgs ?? []).filter((event) =>
+              belongsToSessionWindow(event?.timestamp)
+            );
 
       // Some valid FIT producers emit session + record messages without any
       // lap message. A canonical activity still needs a segment that owns the
@@ -194,6 +225,8 @@ export class SessionStructurePlugin extends BaseFITStructurePlugin {
         ...session,
         lapMesgs: lapsWithRecords,
         setMesgs: sessionSets,
+        deviceInfoMesgs: sessionDeviceInfos,
+        eventMesgs: sessionEvents,
       };
     });
 

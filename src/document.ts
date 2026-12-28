@@ -1,3 +1,7 @@
+import type {
+  TimestampSanitizationOptions,
+  TimestampSanitizationReport,
+} from "./activity/timestamp-sanitization.js";
 import type { FITDiagnosticsV1, FITDocumentParseOptions, HealthDocumentV1 } from "./FIT/health.js";
 import type { FileType } from "./types.js";
 
@@ -21,6 +25,16 @@ export interface DecodeOptions {
   format?: TrackFormat;
   includeNative?: boolean;
   fit?: FITDocumentParseOptions;
+  /**
+   * Automatically sanitize corrupt hardware timestamps (cold-start RTC jumps,
+   * FIT epoch-0 / future sentinels, mid-stream backward steps) and repair
+   * contaminated session/lap summaries.
+   *
+   * Pass `false` to disable sanitization and return raw decoded timestamps,
+   * or pass an options object to customize thresholds / `referenceNow`.
+   * Defaults to `true`.
+   */
+  sanitizeTimestamps?: boolean | TimestampSanitizationOptions;
 }
 
 export interface EncodeOptions {
@@ -29,6 +43,11 @@ export interface EncodeOptions {
 
 export interface TranscodeOptions extends EncodeOptions {
   sourceFormat?: TrackFormat;
+  /**
+   * Controls automatic timestamp sanitization during source decoding.
+   * Defaults to `true`.
+   */
+  sanitizeTimestamps?: boolean | TimestampSanitizationOptions;
 }
 
 export interface CourseEncodeOptions {
@@ -55,6 +74,7 @@ export interface TrackDocumentDiagnostics {
   durationMs: number;
   warnings: string[];
   fit?: FITDiagnosticsV1;
+  timestampSanitization?: TimestampSanitizationReport;
 }
 
 export interface TrackDocumentFacets {

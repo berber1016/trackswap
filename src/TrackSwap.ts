@@ -1,3 +1,9 @@
+import {
+  formatSanitizationSummaryWarning,
+  sanitizeActivityTimestamps,
+  sanitizeDocumentMetadataCreatedAt,
+  type TimestampSanitizationReport,
+} from "./activity/timestamp-sanitization.js";
 import type {
   CourseEncodeOptions,
   DecodeOptions,
@@ -9,7 +15,11 @@ import type {
   TranscodeOptions,
 } from "./document.js";
 import { asTrackSwapError, TrackSwapError } from "./errors.js";
-import { createBuiltInAdapters } from "./core/builtin-adapters.js";
+import {
+  assertFITActivityRecordParity,
+  createBuiltInAdapters,
+} from "./core/builtin-adapters.js";
+import type { FITFileType } from "./FIT/types.js";
 import {
   isFITCourseAdapter,
   type TrackFormatAdapter,
@@ -79,20 +89,63 @@ export class TrackSwap {
 
     try {
       const decoded = await adapter.decode(buffer, options);
+      let facets = decoded.facets;
+      let metadata = decoded.metadata ?? {};
+      const warnings = [...(decoded.warnings ?? [])];
+      let timestampSanitization: TimestampSanitizationReport | undefined;
+
+      if (facets.activity) {
+        const sanitized = sanitizeActivityTimestamps(
+          facets.activity,
+          options.sanitizeTimestamps
+        );
+        timestampSanitization = sanitized.report;
+        let nextActivity = sanitized.activity;
+
+        if (format === "fit" && decoded.kinds.includes("activity")) {
+          assertFITActivityRecordParity(
+            decoded.native as FITFileType,
+            nextActivity,
+            sanitized.report.removedRecordCount
+          );
+        }
+
+        const metaResult = sanitizeDocumentMetadataCreatedAt(
+          metadata,
+          nextActivity,
+          sanitized.report,
+          options.sanitizeTimestamps
+        );
+        metadata = metaResult.metadata;
+        nextActivity = metaResult.activity;
+
+        if (nextActivity !== facets.activity) {
+          facets = { ...facets, activity: nextActivity };
+        }
+
+        const summaryWarning = formatSanitizationSummaryWarning(
+          sanitized.report
+        );
+        if (summaryWarning) {
+          warnings.push(summaryWarning);
+        }
+      }
+
       return {
         schemaVersion: "2",
         format,
         kinds: [...new Set(decoded.kinds)],
         source: { byteLength: buffer.byteLength },
-        metadata: decoded.metadata ?? {},
-        facets: decoded.facets,
+        metadata,
+        facets,
         ...(options.includeNative
           ? { native: decoded.native as TNative }
           : {}),
         diagnostics: {
           durationMs: Date.now() - startedAt,
-          warnings: decoded.warnings ?? [],
+          warnings,
           fit: decoded.fitDiagnostics,
+          ...(timestampSanitization ? { timestampSanitization } : {}),
         },
       };
     } catch (error) {
@@ -137,7 +190,10 @@ export class TrackSwap {
     const buffer = toBuffer(input);
     const sourceFormat = options.sourceFormat ?? this.registry.detect(buffer);
     if (sourceFormat === options.format) return Buffer.from(buffer);
-    const activity = await this.decodeActivity(buffer, { format: sourceFormat });
+    const activity = await this.decodeActivity(buffer, {
+      format: sourceFormat,
+      sanitizeTimestamps: options.sanitizeTimestamps,
+    });
     return this.encodeActivity(activity, { format: options.format });
   }
 

@@ -1,4 +1,10 @@
 import {
+  detectActivityDistanceAnomalies,
+  formatDistanceAnomalyWarning,
+  repairActivityDistanceAnomalies,
+  type DistanceAnomalyDiagnostics,
+} from "./activity/distance-anomalies.js";
+import {
   formatSanitizationSummaryWarning,
   sanitizeActivityTimestamps,
   sanitizeDocumentMetadataCreatedAt,
@@ -93,6 +99,7 @@ export class TrackSwap {
       let metadata = decoded.metadata ?? {};
       const warnings = [...(decoded.warnings ?? [])];
       let timestampSanitization: TimestampSanitizationReport | undefined;
+      let distanceAnomalies: DistanceAnomalyDiagnostics | undefined;
 
       if (facets.activity) {
         const sanitized = sanitizeActivityTimestamps(
@@ -119,15 +126,51 @@ export class TrackSwap {
         metadata = metaResult.metadata;
         nextActivity = metaResult.activity;
 
-        if (nextActivity !== facets.activity) {
-          facets = { ...facets, activity: nextActivity };
-        }
-
         const summaryWarning = formatSanitizationSummaryWarning(
           sanitized.report
         );
         if (summaryWarning) {
           warnings.push(summaryWarning);
+        }
+
+        // Run distance anomaly detection (default-on, read-only) or opt-in repair
+        // AFTER timestamp sanitization so dt is clean and monotonic.
+        const shouldRepairDistance =
+          options.repairDistanceAnomalies === true ||
+          (typeof options.repairDistanceAnomalies === "object" &&
+            options.repairDistanceAnomalies !== null &&
+            options.repairDistanceAnomalies.enabled !== false);
+
+        if (shouldRepairDistance) {
+          const repairedResult = repairActivityDistanceAnomalies(
+            nextActivity,
+            options.repairDistanceAnomalies
+          );
+          nextActivity = repairedResult.activity;
+          distanceAnomalies = repairedResult.diagnostics;
+
+          if (format === "fit" && decoded.kinds.includes("activity")) {
+            assertFITActivityRecordParity(
+              decoded.native as FITFileType,
+              nextActivity,
+              sanitized.report.removedRecordCount
+            );
+          }
+        } else {
+          distanceAnomalies = detectActivityDistanceAnomalies(
+            nextActivity,
+            options.detectDistanceAnomalies
+          );
+        }
+
+        const distanceWarning =
+          formatDistanceAnomalyWarning(distanceAnomalies);
+        if (distanceWarning) {
+          warnings.push(distanceWarning);
+        }
+
+        if (nextActivity !== facets.activity) {
+          facets = { ...facets, activity: nextActivity };
         }
       }
 
@@ -146,6 +189,7 @@ export class TrackSwap {
           warnings,
           fit: decoded.fitDiagnostics,
           ...(timestampSanitization ? { timestampSanitization } : {}),
+          ...(distanceAnomalies ? { distanceAnomalies } : {}),
         },
       };
     } catch (error) {
@@ -193,6 +237,7 @@ export class TrackSwap {
     const activity = await this.decodeActivity(buffer, {
       format: sourceFormat,
       sanitizeTimestamps: options.sanitizeTimestamps,
+      repairDistanceAnomalies: options.repairDistanceAnomalies,
     });
     return this.encodeActivity(activity, { format: options.format });
   }
@@ -249,4 +294,8 @@ export class TrackSwap {
   }
 }
 
+export {
+  detectActivityDistanceAnomalies,
+  repairActivityDistanceAnomalies,
+};
 export default TrackSwap;

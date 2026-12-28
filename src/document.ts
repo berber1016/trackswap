@@ -1,4 +1,9 @@
 import type {
+  DistanceAnomalyDetectionOptions,
+  DistanceAnomalyDiagnostics,
+  DistanceAnomalyRepairOptions,
+} from "./activity/distance-anomalies.js";
+import type {
   TimestampSanitizationOptions,
   TimestampSanitizationReport,
 } from "./activity/timestamp-sanitization.js";
@@ -35,6 +40,19 @@ export interface DecodeOptions {
    * Defaults to `true`.
    */
   sanitizeTimestamps?: boolean | TimestampSanitizationOptions;
+  /**
+   * Run read-only distance-jump / GPS-teleport anomaly diagnostics on decoded
+   * activities without mutating records or summaries.
+   * Defaults to `true`.
+   */
+  detectDistanceAnomalies?: boolean | DistanceAnomalyDetectionOptions;
+  /**
+   * Opt-in repair for phantom distance jumps, backward distance steps, and
+   * optional tunnel catch-up smoothing. Recomputes affected lap/session
+   * distances and average speeds.
+   * Defaults to `false`.
+   */
+  repairDistanceAnomalies?: boolean | DistanceAnomalyRepairOptions;
 }
 
 export interface EncodeOptions {
@@ -48,6 +66,11 @@ export interface TranscodeOptions extends EncodeOptions {
    * Defaults to `true`.
    */
   sanitizeTimestamps?: boolean | TimestampSanitizationOptions;
+  /**
+   * Opt-in repair for distance anomalies during source decoding.
+   * Defaults to `false`.
+   */
+  repairDistanceAnomalies?: boolean | DistanceAnomalyRepairOptions;
 }
 
 export interface CourseEncodeOptions {
@@ -75,6 +98,7 @@ export interface TrackDocumentDiagnostics {
   warnings: string[];
   fit?: FITDiagnosticsV1;
   timestampSanitization?: TimestampSanitizationReport;
+  distanceAnomalies?: DistanceAnomalyDiagnostics;
 }
 
 export interface TrackDocumentFacets {

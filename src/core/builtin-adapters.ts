@@ -42,11 +42,12 @@ function countCanonicalActivityRecords(activity: FileType | undefined): number {
 
 export function assertFITActivityRecordParity(
   native: FITFileType,
-  activity: FileType | undefined
+  activity: FileType | undefined,
+  allowedDroppedRecords = 0
 ): void {
   const nativeRecordCount = native.recordMesgs?.length ?? 0;
   const canonicalRecordCount = countCanonicalActivityRecords(activity);
-  if (nativeRecordCount === canonicalRecordCount) return;
+  if (nativeRecordCount === canonicalRecordCount + allowedDroppedRecords) return;
 
   throw new TrackSwapError(
     "FIT_ACTIVITY_DATA_LOSS",

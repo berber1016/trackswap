@@ -53,6 +53,40 @@ export {
 } from "./util.js";
 
 export {
+  classifySportCategory,
+  detectActivityDistanceAnomalies,
+  repairActivityDistanceAnomalies,
+  SPORT_MAX_PLAUSIBLE_SPEED_MPS,
+} from "./activity/distance-anomalies.js";
+export type {
+  DistanceAnomalyDetectionOptions,
+  DistanceAnomalyDiagnostics,
+  DistanceAnomalyEvent,
+  DistanceAnomalyKind,
+  DistanceAnomalyLapImpact,
+  DistanceAnomalyRepairFileResult,
+  DistanceAnomalyRepairOptions,
+  DistanceAnomalySportCategory,
+} from "./activity/distance-anomalies.js";
+
+export {
+  DEFAULT_DOMINANT_SEGMENT_MIN_RATIO,
+  DEFAULT_MAX_FUTURE_SKEW_MS,
+  DEFAULT_MAX_STRIPPED_OUTLIER_RATIO,
+  DEFAULT_MIN_VALID_TIMESTAMP_MS,
+  DEFAULT_SEGMENT_GAP_THRESHOLD_MS,
+  FIT_TIMESTAMP_INVALID_UINT32,
+  sanitizeActivityTimestamps,
+} from "./activity/timestamp-sanitization.js";
+export type {
+  TimestampRepairKind,
+  TimestampSanitizationOptions,
+  TimestampSanitizationRepair,
+  TimestampSanitizationReport,
+  TimestampSanitizationResult,
+} from "./activity/timestamp-sanitization.js";
+
+export {
   buildHealthDocumentFromMessages,
   detectFITKinds,
   TRACKSWAP_HEALTH_PARSER_VERSION,

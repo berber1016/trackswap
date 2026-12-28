@@ -1,3 +1,15 @@
+import {
+  detectActivityDistanceAnomalies,
+  formatDistanceAnomalyWarning,
+  repairActivityDistanceAnomalies,
+  type DistanceAnomalyDiagnostics,
+} from "./activity/distance-anomalies.js";
+import {
+  formatSanitizationSummaryWarning,
+  sanitizeActivityTimestamps,
+  sanitizeDocumentMetadataCreatedAt,
+  type TimestampSanitizationReport,
+} from "./activity/timestamp-sanitization.js";
 import type {
   CourseEncodeOptions,
   DecodeOptions,
@@ -9,7 +21,11 @@ import type {
   TranscodeOptions,
 } from "./document.js";
 import { asTrackSwapError, TrackSwapError } from "./errors.js";
-import { createBuiltInAdapters } from "./core/builtin-adapters.js";
+import {
+  assertFITActivityRecordParity,
+  createBuiltInAdapters,
+} from "./core/builtin-adapters.js";
+import type { FITFileType } from "./FIT/types.js";
 import {
   isFITCourseAdapter,
   type TrackFormatAdapter,
@@ -79,20 +95,101 @@ export class TrackSwap {
 
     try {
       const decoded = await adapter.decode(buffer, options);
+      let facets = decoded.facets;
+      let metadata = decoded.metadata ?? {};
+      const warnings = [...(decoded.warnings ?? [])];
+      let timestampSanitization: TimestampSanitizationReport | undefined;
+      let distanceAnomalies: DistanceAnomalyDiagnostics | undefined;
+
+      if (facets.activity) {
+        const sanitized = sanitizeActivityTimestamps(
+          facets.activity,
+          options.sanitizeTimestamps
+        );
+        timestampSanitization = sanitized.report;
+        let nextActivity = sanitized.activity;
+
+        if (format === "fit" && decoded.kinds.includes("activity")) {
+          assertFITActivityRecordParity(
+            decoded.native as FITFileType,
+            nextActivity,
+            sanitized.report.removedRecordCount
+          );
+        }
+
+        const metaResult = sanitizeDocumentMetadataCreatedAt(
+          metadata,
+          nextActivity,
+          sanitized.report,
+          options.sanitizeTimestamps
+        );
+        metadata = metaResult.metadata;
+        nextActivity = metaResult.activity;
+
+        const summaryWarning = formatSanitizationSummaryWarning(
+          sanitized.report
+        );
+        if (summaryWarning) {
+          warnings.push(summaryWarning);
+        }
+
+        // Run distance anomaly detection (default-on, read-only) or opt-in repair
+        // AFTER timestamp sanitization so dt is clean and monotonic.
+        const shouldRepairDistance =
+          options.repairDistanceAnomalies === true ||
+          (typeof options.repairDistanceAnomalies === "object" &&
+            options.repairDistanceAnomalies !== null &&
+            options.repairDistanceAnomalies.enabled !== false);
+
+        if (shouldRepairDistance) {
+          const repairedResult = repairActivityDistanceAnomalies(
+            nextActivity,
+            options.repairDistanceAnomalies
+          );
+          nextActivity = repairedResult.activity;
+          distanceAnomalies = repairedResult.diagnostics;
+
+          if (format === "fit" && decoded.kinds.includes("activity")) {
+            assertFITActivityRecordParity(
+              decoded.native as FITFileType,
+              nextActivity,
+              sanitized.report.removedRecordCount
+            );
+          }
+        } else {
+          distanceAnomalies = detectActivityDistanceAnomalies(
+            nextActivity,
+            options.detectDistanceAnomalies
+          );
+        }
+
+        const distanceWarning =
+          formatDistanceAnomalyWarning(distanceAnomalies);
+        if (distanceWarning) {
+          warnings.push(distanceWarning);
+        }
+
+        if (nextActivity !== facets.activity) {
+          facets = { ...facets, activity: nextActivity };
+        }
+      }
+
       return {
         schemaVersion: "2",
         format,
         kinds: [...new Set(decoded.kinds)],
         source: { byteLength: buffer.byteLength },
-        metadata: decoded.metadata ?? {},
-        facets: decoded.facets,
+        metadata,
+        facets,
         ...(options.includeNative
           ? { native: decoded.native as TNative }
           : {}),
         diagnostics: {
           durationMs: Date.now() - startedAt,
-          warnings: decoded.warnings ?? [],
+          warnings,
           fit: decoded.fitDiagnostics,
+          ...(timestampSanitization ? { timestampSanitization } : {}),
+          ...(distanceAnomalies ? { distanceAnomalies } : {}),
         },
       };
     } catch (error) {
@@ -137,7 +234,11 @@ export class TrackSwap {
     const buffer = toBuffer(input);
     const sourceFormat = options.sourceFormat ?? this.registry.detect(buffer);
     if (sourceFormat === options.format) return Buffer.from(buffer);
-    const activity = await this.decodeActivity(buffer, { format: sourceFormat });
+    const activity = await this.decodeActivity(buffer, {
+      format: sourceFormat,
+      sanitizeTimestamps: options.sanitizeTimestamps,
+      repairDistanceAnomalies: options.repairDistanceAnomalies,
+    });
     return this.encodeActivity(activity, { format: options.format });
   }
 
@@ -193,4 +294,8 @@ export class TrackSwap {
   }
 }
 
+export {
+  detectActivityDistanceAnomalies,
+  repairActivityDistanceAnomalies,
+};
 export default TrackSwap;

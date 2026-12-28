@@ -1,3 +1,4 @@
+import type { TimestampSanitizationReport } from "./activity/timestamp-sanitization.js";
 import {
   LapMesgType,
   LengthMesgType,
@@ -56,6 +57,7 @@ export interface FileType {
     originType: "GPX" | "FIT" | "TCX" | "HIJSON";
     fileName?: string;
     fileType?: string;
+    timestampSanitization?: TimestampSanitizationReport;
   };
   /**
    * 描述 gpx points
